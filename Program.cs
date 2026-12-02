@@ -221,7 +221,7 @@ internal static class Program
     {
         long libroId = LeerLong("ID del libro disponible: ");
         long usuarioId = LeerLong("ID del usuario activo: ");
-        DateTime fecha = DateTime.Today;
+        DateTime fecha = LeerFechaOpcional("Fecha del préstamo (dd/MM/yyyy; Enter = hoy)", DateTime.Today);
         DateTime fechaLimite = LeerFechaOpcional("Fecha límite (dd/MM/yyyy; Enter = 14 días)", fecha.AddDays(14));
         var prestamo = new Prestamo(0, libroId, usuarioId, fecha) { FechaLimite = fechaLimite };
         long id = _prestamos.AgregarPrestamo(prestamo);
