@@ -1,80 +1,68 @@
 using Biblioteca_angel.Models;
+using Biblioteca_angel.Repositories;
+using Microsoft.Data.Sqlite;
 
 namespace Biblioteca_angel.Services;
 
-public class PrestamoService
+public sealed class PrestamoService(IPrestamoRepository repositorio, ILibroRepository libros, IUsuarioRepository usuarios)
 {
-    // La guía no fija el plazo; se toma un período de 14 días para calcular la fecha límite.
-    private const int DiasMaximosPrestamo = 14;
-    private readonly List<Prestamo> _prestamos = new();
-
-    public void AgregarPrestamo(Prestamo prestamo)
+    public long AgregarPrestamo(Prestamo prestamo)
     {
         ArgumentNullException.ThrowIfNull(prestamo);
+        var usuario = usuarios.ObtenerPorId(prestamo.UsuarioId)
+            ?? throw new InvalidOperationException("No existe el usuario indicado.");
+        if (!usuario.Activo) throw new InvalidOperationException("El usuario está inactivo y no puede solicitar préstamos.");
+        var libro = libros.ObtenerPorId(prestamo.LibroId)
+            ?? throw new InvalidOperationException("No existe el libro indicado.");
+        if (!libro.Disponible) throw new InvalidOperationException("El libro ya está prestado.");
+        if (prestamo.FechaLimite <= prestamo.FechaPrestamo)
+            throw new ArgumentException("La fecha límite debe ser posterior a la fecha del préstamo.");
 
-        if (_prestamos.Exists(actual => actual.Id == prestamo.Id))
+        try
         {
-            throw new InvalidOperationException($"Ya existe un préstamo con el ID {prestamo.Id}.");
+            prestamo.Id = repositorio.RegistrarPrestamo(prestamo);
+            return prestamo.Id;
         }
-
-        _prestamos.Add(prestamo);
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        {
+            throw new InvalidOperationException("No se pudo registrar el préstamo porque el libro o el usuario ya no están disponibles.", ex);
+        }
     }
 
-    public bool EliminarPrestamo(byte id)
+    public bool RegistrarDevolucion(long id, DateTime fechaDevolucion)
     {
-        return _prestamos.RemoveAll(prestamo => prestamo.Id == id) > 0;
+        var prestamo = repositorio.ObtenerPorId(id);
+        if (prestamo is null || prestamo.FechaDevolucion.HasValue) return false;
+        if (fechaDevolucion.Date < prestamo.FechaPrestamo.Date)
+            throw new ArgumentException("La fecha de devolución no puede ser anterior a la fecha del préstamo.");
+        return repositorio.RegistrarDevolucion(id, fechaDevolucion);
     }
 
-    public IReadOnlyList<Prestamo> ObtenerTodos()
+    public bool ActualizarPrestamo(Prestamo prestamo)
     {
-        return _prestamos.AsReadOnly();
+        ArgumentNullException.ThrowIfNull(prestamo);
+        return repositorio.Actualizar(prestamo);
     }
 
-    public Prestamo? BuscarPorId(byte id)
+    public bool EliminarPrestamo(long id)
     {
-        return _prestamos.Find(prestamo => prestamo.Id == id);
+        var prestamo = repositorio.ObtenerPorId(id);
+        if (prestamo is null) return false;
+        if (prestamo.Estado != EstadoPrestamo.Devuelto)
+            throw new InvalidOperationException("Solo se pueden eliminar préstamos devueltos para mantener disponible el libro asociado.");
+        return repositorio.Eliminar(id);
     }
-
-    public IReadOnlyList<Prestamo> BuscarPorEstado(EstadoPrestamo estado)
-    {
-        return _prestamos.Where(prestamo => prestamo.Estado == estado).ToList();
-    }
-
-    public IReadOnlyList<Prestamo> ObtenerOrdenadosPorFechaLimite()
-    {
-        return _prestamos
-            .OrderBy(prestamo => prestamo.FechaPrestamo.AddDays(DiasMaximosPrestamo))
-            .ToList();
-    }
-
-    public int ObtenerTotalPrestamos()
-    {
-        return _prestamos.Count;
-    }
-
-    public int ObtenerTotalActivos()
-    {
-        return _prestamos.Count(prestamo => prestamo.Estado == EstadoPrestamo.Activo);
-    }
-
-    public int ObtenerTotalVencidos()
-    {
-        return _prestamos.Count(prestamo => prestamo.Estado == EstadoPrestamo.Vencido);
-    }
-
-    public int ObtenerTotalDevueltos()
-    {
-        return _prestamos.Count(prestamo => prestamo.Estado == EstadoPrestamo.Devuelto);
-    }
-
+    public IReadOnlyList<Prestamo> ObtenerTodos() => repositorio.ObtenerTodos();
+    public Prestamo? BuscarPorId(long id) => repositorio.ObtenerPorId(id);
+    public IReadOnlyList<Prestamo> BuscarPorEstado(EstadoPrestamo estado) => ObtenerTodos().Where(x => x.Estado == estado).ToList();
+    public IReadOnlyList<Prestamo> ObtenerOrdenadosPorFechaLimite() => ObtenerTodos().OrderBy(x => x.FechaLimite).ToList();
+    public int ObtenerTotalPrestamos() => repositorio.ContarTotal();
+    public int ObtenerTotalActivos() => BuscarPorEstado(EstadoPrestamo.Activo).Count;
+    public int ObtenerTotalVencidos() => BuscarPorEstado(EstadoPrestamo.Vencido).Count;
+    public int ObtenerTotalDevueltos() => BuscarPorEstado(EstadoPrestamo.Devuelto).Count;
     public double ObtenerPromedioDiasPrestamo()
     {
-        List<Prestamo> prestamosDevueltos = _prestamos
-            .Where(prestamo => prestamo.Estado == EstadoPrestamo.Devuelto)
-            .ToList();
-
-        return prestamosDevueltos.Count == 0
-            ? 0
-            : prestamosDevueltos.Average(prestamo => prestamo.DiasTranscurridos());
+        var devueltos = BuscarPorEstado(EstadoPrestamo.Devuelto);
+        return devueltos.Count == 0 ? 0 : devueltos.Average(x => x.DiasTranscurridos());
     }
 }
