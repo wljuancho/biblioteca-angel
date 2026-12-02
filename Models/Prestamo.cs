@@ -2,9 +2,9 @@ namespace Biblioteca_angel.Models;
 
 public class Prestamo
 {
-    public byte Id { get; set; }
-    public byte LibroId { get; set; }
-    public byte UsuarioId { get; set; }
+    public long Id { get; set; }
+    public long LibroId { get; set; }
+    public long UsuarioId { get; set; }
     public DateTime FechaPrestamo { get; set; }
     public DateTime? FechaDevolucion { get; set; }
     private EstadoPrestamo _estado = EstadoPrestamo.Activo;
@@ -24,7 +24,7 @@ public class Prestamo
         Estado = EstadoPrestamo.Activo;
     }
 
-    public Prestamo(byte id, byte libroId, byte usuarioId, DateTime fechaPrestamo)
+    public Prestamo(long id, long libroId, long usuarioId, DateTime fechaPrestamo)
     {
         Id = id;
         LibroId = libroId;

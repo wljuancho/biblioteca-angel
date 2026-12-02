@@ -2,7 +2,7 @@ namespace Biblioteca_angel.Models;
 
 public class Libro
 {
-    public byte Id { get; set; }
+    public long Id { get; set; }
     public string Titulo { get; set; } = string.Empty;
     public string Autor { get; set; } = string.Empty;
     public string ISBN { get; set; } = string.Empty;
@@ -14,7 +14,7 @@ public class Libro
     {
     }
 
-    public Libro(byte id, string titulo, string autor, string isbn, int anioPublicacion, string categoria)
+    public Libro(long id, string titulo, string autor, string isbn, int anioPublicacion, string categoria)
     {
         Id = id;
         Titulo = titulo;
