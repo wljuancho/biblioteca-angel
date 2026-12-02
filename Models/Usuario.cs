@@ -2,7 +2,7 @@ namespace Biblioteca_angel.Models;
 
 public class Usuario
 {
-    public byte Id { get; set; }
+    public long Id { get; set; }
     public string Nombre { get; set; } = string.Empty;
     public string Documento { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
@@ -13,7 +13,7 @@ public class Usuario
     {
     }
 
-    public Usuario(byte id, string nombre, string documento, string email, string telefono)
+    public Usuario(long id, string nombre, string documento, string email, string telefono)
     {
         Id = id;
         Nombre = nombre;
